@@ -11,15 +11,13 @@
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
   <!-- Babel -->
   <script crossorigin src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-  <!-- Chart.js -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body class="bg-[#0D1B2A] text-[#E2E8F0] font-sans antialiased pb-24 selection:bg-[#2ECC71] selection:text-black">
 
   <div id="root"></div>
 
   <script type="text/babel">
-    const { useState, useEffect, useRef } = React;
+    const { useState, useEffect } = React;
 
     function KaizSooqApp() {
       const [view, setView] = useState('dashboard');
@@ -28,9 +26,8 @@
       const [orders, setOrders] = useState([]);
       const [items, setItems] = useState([]);
       const [editingOrderId, setEditingOrderId] = useState(null);
-      const [expandedCustomerId, setExpandedCustomerId] = useState(null);
 
-      // Tailor WhatsApp Clicked Order State (Tracks orders where tailor button was clicked to show only customer name initially)
+      // Tailor WhatsApp Clicked Order State
       const [sentTailorOrders, setSentTailorOrders] = useState({});
 
       // Auth State
@@ -42,9 +39,6 @@
       // Report Dates
       const [fromDate, setFromDate] = useState('');
       const [toDate, setToDate] = useState('');
-
-      const chartRef = useRef(null);
-      const chartInstance = useRef(null);
 
       const initialFormState = {
         brand: 'Ledi',
@@ -58,12 +52,8 @@
         tailorName: 'Ani Mol',
         address: '',
         pincode: '',
-        courier: 'DTDC',
-        trackingNo: '',
         dressName: '',
         age: '',
-        isStandardMeasurement: false,
-        dressLength: '', bust: '', waist: '', hip: '', shoulder: '', sleeveLength: '', neck: '', armhole: '',
         deliveryDate: '',
         isAdvPaid: false,
         isFullyPaid: false
@@ -112,6 +102,25 @@
       const saveItemsToStorage = (updatedItems) => {
         setItems(updatedItems);
         localStorage.setItem('kaiz_items', JSON.stringify(updatedItems));
+      };
+
+      // Clean WhatsApp Number formatting (Strip non-numeric)
+      const cleanPhone = (num) => {
+        if (!num) return '';
+        let cleaned = num.replace(/\D/g, '');
+        if (cleaned.length === 10) return '91' + cleaned;
+        return cleaned;
+      };
+
+      // Direct WhatsApp Chat Launcher for Customers
+      const openCustomerWhatsAppChat = (phone, text = '') => {
+        if (!phone) {
+          alert('WhatsApp Number is missing!');
+          return;
+        }
+        const formattedPhone = cleanPhone(phone);
+        const url = `https://wa.me/${formattedPhone}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+        window.open(url, '_blank');
       };
 
       const handleWhatsappChange = (waNum) => {
@@ -222,16 +231,6 @@
         });
       };
 
-      const handleDeleteOrder = (id) => {
-        checkAuthAndAction(() => {
-          if (confirm('Are you sure you want to delete this order?')) {
-            const updated = orders.filter(o => o.id !== id);
-            saveOrdersToStorage(updated);
-          }
-        });
-      };
-
-      // Tailor WhatsApp Dispatch with custom requested format & collapsing state
       const sendTailorWhatsApp = (tailorPhone, tailorName, order) => {
         const updatedClicks = { ...sentTailorOrders, [order.id]: true };
         setSentTailorOrders(updatedClicks);
@@ -241,6 +240,7 @@
         window.open(`https://wa.me/91${tailorPhone}?text=${encodeURIComponent(msg)}`, '_blank');
       };
 
+      // Trigger Direct Customer WhatsApp Notifications
       const triggerWhatsApp = (type, order) => {
         const balance = order.isFullyPaid ? 0 : (Number(order.sellingPrice || 0) - Number(order.advanceAmount || 0));
         const brandHeader = order.brand;
@@ -252,7 +252,7 @@
           saveOrdersToStorage(updated);
 
         } else if (type === 'remind') {
-          msg = `*${brandHeader} Payment Reminder*\nHello ${order.customerName},\nThis is a reminder for your order: *${order.dressName}*\n\n👗 *Dress Price:* ₹${order.sellingPrice || 0}\n💳 *Advance Paid:* ₹${order.advanceAmount || 0}\n💵 *Pending Balance:* ₹${balance}\n\nPlease pay the remaining balance via GPay/PhonePe to:\n*Muhammedanas3010-1@oksbi*`;
+          msg = `*${brandHeader} Payment Reminder*\nHello ${order.customerName},\nThis is a gentle reminder for your order: *${order.dressName}*\n\n👗 *Dress Price:* ₹${order.sellingPrice || 0}\n💳 *Advance Paid:* ₹${order.advanceAmount || 0}\n💵 *Pending Balance:* ₹${balance}\n\nPlease pay the remaining balance via GPay/PhonePe to:\n*Muhammedanas3010-1@oksbi*`;
         } else if (type === 'full') {
           msg = `*${brandHeader} Payment Confirmation*\nThank you ${order.customerName}.\nYour payment for *${order.dressName}* has been received in full.\n\n👗 *Dress Price:* ₹${order.sellingPrice || 0}\n✅ *Total Paid:* ₹${order.sellingPrice || 0}`;
           const updated = orders.map(o => o.id === order.id ? { ...o, isFullyPaid: true, advanceAmount: order.sellingPrice } : o);
@@ -261,13 +261,7 @@
 
         msg += order.brand === 'Bebi' ? `\n\n*KAIZ SOOQ - be every baby’s ideal*` : `\n\n*KAIZ SOOQ*`;
 
-        const targetPhone = order.whatsapp;
-        window.open(`https://wa.me/91${targetPhone}?text=${encodeURIComponent(msg)}`, '_blank');
-      };
-
-      const sendDirectWhatsAppToClient = (phone, name) => {
-        const msg = `Hello ${name},\nGreetings from *KAIZ SOOQ*! How can we help you today?`;
-        window.open(`https://wa.me/91${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+        openCustomerWhatsAppChat(order.whatsapp, msg);
       };
 
       const downloadReport = () => {
@@ -348,10 +342,6 @@
       const currentFormExp = Number(formData.materialRate || 0) + Number(formData.stitchingCharge || 0) + Number(formData.shippingCharge || 0);
       const currentFormProfit = currentFormPrice - currentFormExp;
 
-      const uniqueCustomers = Array.from(new Set(orders.map(o => o.whatsapp))).map(key => {
-        return orders.find(o => o.whatsapp === key);
-      }).filter(Boolean);
-
       const nextUpcoming = [...orders]
         .filter(o => o.deliveryDate && !o.isFullyPaid)
         .sort((a, b) => new Date(a.deliveryDate) - new Date(b.deliveryDate))[0];
@@ -420,10 +410,8 @@
                   </div>
                   <nav className="flex flex-col gap-3 font-semibold text-gray-300">
                     <button onClick={() => { setView('dashboard'); setIsSidebarOpen(false); }} className="text-left p-2 hover:bg-[#0D1B2A] hover:text-[#2ECC71] rounded-lg transition">🏠 Dashboard</button>
-                    <button onClick={() => { setView('analytics'); setIsSidebarOpen(false); }} className="text-left p-2 hover:bg-[#0D1B2A] hover:text-[#2ECC71] rounded-lg transition">📊 Business Graph & Analytics</button>
                     <button onClick={() => { checkAuthAndAction(() => { setEditingOrderId(null); setFormData(initialFormState); setView('addOrder'); setIsSidebarOpen(false); }); }} className="text-left p-2 hover:bg-[#0D1B2A] hover:text-[#2ECC71] rounded-lg transition">➕ Create New Order</button>
                     <button onClick={() => { setView('savedOrders'); setIsSidebarOpen(false); }} className="text-left p-2 hover:bg-[#0D1B2A] hover:text-[#2ECC71] rounded-lg transition">📜 Saved Orders History</button>
-                    <button onClick={() => { setView('customers'); setIsSidebarOpen(false); }} className="text-left p-2 hover:bg-[#0D1B2A] hover:text-[#2ECC71] rounded-lg transition">👤 Customer Directory</button>
                     <button onClick={() => { setView('items'); setIsSidebarOpen(false); }} className="text-left p-2 hover:bg-[#0D1B2A] hover:text-[#2ECC71] rounded-lg transition">👗 Store Inventory</button>
                     <button onClick={() => { setView('reports'); setIsSidebarOpen(false); }} className="text-left p-2 hover:bg-[#0D1B2A] hover:text-[#2ECC71] rounded-lg transition">📥 Reports & Downloads</button>
                   </nav>
@@ -470,7 +458,7 @@
                   </div>
                 </div>
 
-                {/* CURRENT TOTAL ORDERS COUNT (SEPARATE BEBI & LEDI) */}
+                {/* CURRENT TOTAL ORDERS COUNT */}
                 <div className="bg-[#1B2A4A] p-3 rounded-xl border border-blue-500/30 space-y-2">
                   <div className="text-xs font-bold text-blue-400 uppercase tracking-wide">📦 Active Orders</div>
                   <div className="grid grid-cols-3 gap-2 text-center">
@@ -510,7 +498,7 @@
 
                 <div className="space-y-2">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">Primary Features</h3>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 gap-2">
                     <button onClick={() => checkAuthAndAction(() => { setEditingOrderId(null); setFormData(initialFormState); setView('addOrder'); })} className="bg-[#1B2A4A] hover:border-[#2ECC71] p-3 rounded-xl border border-gray-800 flex flex-col items-center gap-2 transition group">
                       <span className="text-2xl group-hover:scale-110 transition">➕</span>
                       <span className="text-[10px] font-bold text-gray-300">Add Order</span>
@@ -518,10 +506,6 @@
                     <button onClick={() => setView('savedOrders')} className="bg-[#1B2A4A] hover:border-[#2ECC71] p-3 rounded-xl border border-gray-800 flex flex-col items-center gap-2 transition group">
                       <span className="text-2xl group-hover:scale-110 transition">📜</span>
                       <span className="text-[10px] font-bold text-gray-300">Orders</span>
-                    </button>
-                    <button onClick={() => setView('customers')} className="bg-[#1B2A4A] hover:border-[#2ECC71] p-3 rounded-xl border border-gray-800 flex flex-col items-center gap-2 transition group">
-                      <span className="text-2xl group-hover:scale-110 transition">👥</span>
-                      <span className="text-[10px] font-bold text-gray-300">Clients</span>
                     </button>
                   </div>
                 </div>
@@ -553,15 +537,9 @@
                     <button onClick={() => setView('savedOrders')} className="text-xs text-[#2ECC71] hover:underline font-bold">View All →</button>
                   </div>
                   {nextUpcoming ? (
-                    <div 
-                      onClick={() => {
-                        setExpandedCustomerId(nextUpcoming.whatsapp);
-                        setView('customers');
-                      }}
-                      className="flex justify-between items-center cursor-pointer hover:bg-[#0D1B2A] p-2 rounded-xl border border-transparent hover:border-gray-700 transition"
-                    >
+                    <div className="flex justify-between items-center p-2 rounded-xl border border-transparent">
                       <div>
-                        <div className="text-lg font-black text-white">{nextUpcoming.customerName} ↗</div>
+                        <div className="text-lg font-black text-white">{nextUpcoming.customerName}</div>
                         <div className="text-xs text-gray-400">{nextUpcoming.dressName} ({nextUpcoming.brand})</div>
                       </div>
                       <div className="bg-amber-500/10 text-amber-400 border border-amber-500/30 font-extrabold text-xs px-3 py-1.5 rounded-lg">
@@ -594,7 +572,18 @@
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-bold text-gray-400">2. WhatsApp Number (auto-fill CRM) *</label>
+                  <div className="flex justify-between items-center">
+                    <label className="text-[10px] font-bold text-gray-400">2. WhatsApp Number *</label>
+                    {formData.whatsapp && (
+                      <button 
+                        type="button" 
+                        onClick={() => openCustomerWhatsAppChat(formData.whatsapp)} 
+                        className="text-[10px] bg-[#25D366]/20 text-[#25D366] px-2 py-0.5 rounded font-bold border border-[#25D366]/40 flex items-center gap-1"
+                      >
+                        💬 Open WhatsApp Chat
+                      </button>
+                    )}
+                  </div>
                   <input type="text" placeholder="WhatsApp Number" value={formData.whatsapp} onChange={(e) => handleWhatsappChange(e.target.value)} required className="w-full p-2.5 text-xs bg-[#0D1B2A] border border-gray-800 rounded-lg text-white focus:border-[#2ECC71] outline-none mt-1" />
                 </div>
 
@@ -645,20 +634,6 @@
                   <input type="text" placeholder="Pincode" value={formData.pincode} onChange={(e) => setFormData({ ...formData, pincode: e.target.value })} className="w-full p-2 text-xs bg-[#0D1B2A] border border-gray-800 rounded-lg text-white mt-1" />
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-[10px] font-bold text-gray-400">Courier Partner</label>
-                    <select value={formData.courier} onChange={(e) => setFormData({ ...formData, courier: e.target.value })} className="w-full p-2 text-xs bg-[#0D1B2A] border border-gray-800 rounded-lg text-white mt-1">
-                      <option value="DTDC">DTDC</option>
-                      <option value="India Post">India Post</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-bold text-gray-400">Tracking Number</label>
-                    <input type="text" placeholder="Tracking No" value={formData.trackingNo} onChange={(e) => setFormData({ ...formData, trackingNo: e.target.value })} className="w-full p-2 text-xs bg-[#0D1B2A] border border-gray-800 rounded-lg text-white mt-1" />
-                  </div>
-                </div>
-
                 <div>
                   <label className="text-[10px] font-bold text-gray-400">Item Code / Dress Model (Select from Inventory)</label>
                   <input 
@@ -688,37 +663,6 @@
                   </div>
                 </div>
 
-                {/* Standard Measurement Option */}
-                <div className="bg-[#0D1B2A] p-2.5 rounded-xl border border-gray-800 space-y-2">
-                  <div className="flex justify-between items-center">
-                    <label className="text-[10px] font-bold text-gray-400 uppercase">Dress Measurements</label>
-                    <button 
-                      type="button" 
-                      onClick={() => setFormData(prev => ({ ...prev, isStandardMeasurement: !prev.isStandardMeasurement }))}
-                      className={`px-3 py-1 rounded text-xs font-bold transition ${formData.isStandardMeasurement ? 'bg-[#4CAF50] text-white' : 'bg-gray-800 text-gray-300'}`}
-                    >
-                      {formData.isStandardMeasurement ? 'Standard Selected ✓' : 'Click for Standard'}
-                    </button>
-                  </div>
-
-                  {formData.isStandardMeasurement ? (
-                    <div className="p-3 bg-[#1B2A4A] rounded text-center text-[#4CAF50] font-bold text-sm">
-                      Standard
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-4 gap-1.5">
-                      <input type="text" placeholder="Length" value={formData.dressLength} onChange={(e) => setFormData({ ...formData, dressLength: e.target.value })} className="p-1.5 text-[10px] bg-[#1B2A4A] rounded text-white" />
-                      <input type="text" placeholder="Bust" value={formData.bust} onChange={(e) => setFormData({ ...formData, bust: e.target.value })} className="p-1.5 text-[10px] bg-[#1B2A4A] rounded text-white" />
-                      <input type="text" placeholder="Waist" value={formData.waist} onChange={(e) => setFormData({ ...formData, waist: e.target.value })} className="p-1.5 text-[10px] bg-[#1B2A4A] rounded text-white" />
-                      <input type="text" placeholder="Hip" value={formData.hip} onChange={(e) => setFormData({ ...formData, hip: e.target.value })} className="p-1.5 text-[10px] bg-[#1B2A4A] rounded text-white" />
-                      <input type="text" placeholder="Shoulder" value={formData.shoulder} onChange={(e) => setFormData({ ...formData, shoulder: e.target.value })} className="p-1.5 text-[10px] bg-[#1B2A4A] rounded text-white" />
-                      <input type="text" placeholder="Sleeve" value={formData.sleeveLength} onChange={(e) => setFormData({ ...formData, sleeveLength: e.target.value })} className="p-1.5 text-[10px] bg-[#1B2A4A] rounded text-white" />
-                      <input type="text" placeholder="Neck" value={formData.neck} onChange={(e) => setFormData({ ...formData, neck: e.target.value })} className="p-1.5 text-[10px] bg-[#1B2A4A] rounded text-white" />
-                      <input type="text" placeholder="Armhole" value={formData.armhole} onChange={(e) => setFormData({ ...formData, armhole: e.target.value })} className="p-1.5 text-[10px] bg-[#1B2A4A] rounded text-white" />
-                    </div>
-                  )}
-                </div>
-
                 <button type="submit" className="w-full bg-[#2ECC71] hover:bg-[#27ae60] text-black font-extrabold py-3 rounded-xl shadow-lg transition">
                   {editingOrderId ? 'Update Order Record' : 'Save Order Record'}
                 </button>
@@ -739,7 +683,6 @@
                     return (
                       <div key={order.id} className="bg-[#1B2A4A] p-4 rounded-xl border border-gray-800 space-y-3 shadow-md">
                         
-                        {/* Send to Tailor WhatsApp Clicked ആയതിനു ശേഷം കസ്റ്റമർ നെയിം മാത്രം കാണിക്കുന്നു. ടാപ്പ് ചെയ്താൽ മുഴുവൻ ഡീറ്റെയിൽസ് കാണാം */}
                         {isTailorSent ? (
                           <div className="space-y-2">
                             <div className="flex justify-between items-center cursor-pointer" onClick={() => {
@@ -760,10 +703,18 @@
                               <span className={`text-[10px] font-bold px-2 py-0.5 rounded text-white ${order.brand === 'Ledi' ? 'bg-blue-600' : 'bg-purple-600'}`}>
                                 {order.brand}
                               </span>
-                              <h3 className="font-bold text-base text-white mt-1">{order.customerName}</h3>
+                              <div className="flex items-center gap-2 mt-1">
+                                <h3 className="font-bold text-base text-white">{order.customerName}</h3>
+                                <button 
+                                  onClick={() => openCustomerWhatsAppChat(order.whatsapp)} 
+                                  title="Direct Chat with Customer"
+                                  className="text-xs bg-[#25D366]/20 text-[#25D366] p-1 rounded-full border border-[#25D366]/40 hover:bg-[#25D366] hover:text-black transition"
+                                >
+                                  💬
+                                </button>
+                              </div>
                               <p className="text-xs text-gray-400">{order.dressName} | Delivery: <span className="text-gray-200">{order.deliveryDate || 'N/A'}</span></p>
                               <p className="text-[11px] text-gray-400">🧵 Tailor: <span className="text-[#2ECC71] font-bold">{order.tailorName || 'Ani Mol'}</span></p>
-                              <p className="text-[11px] text-gray-400">📏 Measurement: <span className="text-[#4CAF50] font-bold">{order.isStandardMeasurement ? 'Standard' : 'Custom'}</span></p>
                             </div>
                             <div className="text-right">
                               <div className="text-base font-black text-[#2ECC71]">₹{order.sellingPrice}</div>
@@ -781,32 +732,32 @@
                         {!isTailorSent && (
                           <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-gray-800 text-[11px]">
                             {!order.isAdvPaid ? (
-                              <button onClick={() => triggerWhatsApp('adv', order)} title="Advance Payment" className="bg-[#0D1B2A] hover:border-[#2ECC71] text-[#2ECC71] border border-gray-800 py-1.5 px-1 rounded-lg font-bold flex items-center justify-center gap-1">
-                                💳
+                              <button onClick={() => triggerWhatsApp('adv', order)} title="Send Advance Receipt to WhatsApp" className="bg-[#0D1B2A] hover:border-[#2ECC71] text-[#2ECC71] border border-gray-800 py-1.5 px-1 rounded-lg font-bold flex items-center justify-center gap-1">
+                                💳 Adv Msg
                               </button>
                             ) : !order.isFullyPaid ? (
-                              <button onClick={() => triggerWhatsApp('full', order)} title="Full Paid" className="bg-amber-500/20 text-amber-400 border border-amber-500/30 py-1.5 px-1 rounded-lg font-bold flex items-center justify-center gap-1">
-                                💰
+                              <button onClick={() => triggerWhatsApp('full', order)} title="Send Full Paid Msg to WhatsApp" className="bg-amber-500/20 text-amber-400 border border-amber-500/30 py-1.5 px-1 rounded-lg font-bold flex items-center justify-center gap-1">
+                                💰 Full Paid
                               </button>
                             ) : (
                               <button disabled title="Full Paid" className="bg-gray-800 text-gray-500 border border-gray-700 py-1.5 px-1 rounded-lg font-bold flex items-center justify-center gap-1 cursor-not-allowed">
-                                ✅
+                                ✅ Paid
                               </button>
                             )}
 
                             {!order.isFullyPaid && (
-                              <button onClick={() => triggerWhatsApp('remind', order)} title="Remind" className="bg-[#0D1B2A] hover:border-amber-400 text-amber-400 border border-gray-800 py-1.5 px-1 rounded-lg font-bold flex items-center justify-center gap-1">
-                                🔔
+                              <button onClick={() => triggerWhatsApp('remind', order)} title="Send Balance Reminder Msg to WhatsApp" className="bg-[#0D1B2A] hover:border-amber-400 text-amber-400 border border-gray-800 py-1.5 px-1 rounded-lg font-bold flex items-center justify-center gap-1">
+                                🔔 Remind
                               </button>
                             )}
                             
-                            <button onClick={() => triggerWhatsApp('full', order)} title="Next Delivery / Complete" className="bg-[#0D1B2A] hover:border-blue-400 text-blue-400 border border-gray-800 py-1.5 px-1 rounded-lg font-bold flex items-center justify-center gap-1">
-                              📅
+                            <button onClick={() => triggerWhatsApp('full', order)} title="Send Confirmation Msg" className="bg-[#0D1B2A] hover:border-blue-400 text-blue-400 border border-gray-800 py-1.5 px-1 rounded-lg font-bold flex items-center justify-center gap-1">
+                              📲 Notify
                             </button>
                           </div>
                         )}
 
-                        {/* Tailor WhatsApp Buttons with requested new message format - Hidden once clicked */}
+                        {/* Tailor WhatsApp Buttons */}
                         {order.isFullyPaid && !isTailorSent && (
                           <div className="pt-2 border-t border-gray-800 space-y-1">
                             <div className="text-[10px] text-gray-400 font-bold">Send to Tailor WhatsApp:</div>
@@ -830,69 +781,7 @@
               </div>
             )}
 
-            {/* VIEW 4: CUSTOMER DIRECTORY */}
-            {view === 'customers' && (
-              <div className="space-y-3">
-                <h2 className="text-base font-bold text-white">Customer Directory (CRM)</h2>
-                {uniqueCustomers.length === 0 ? (
-                  <div className="text-center py-8 text-gray-500 text-xs">No client profile recorded.</div>
-                ) : (
-                  uniqueCustomers.map(customer => {
-                    const custKey = customer.whatsapp;
-                    const isExpanded = expandedCustomerId === custKey;
-                    const customerOrders = orders.filter(o => o.whatsapp === custKey);
-
-                    return (
-                      <div key={custKey} className="bg-[#1B2A4A] rounded-xl border border-gray-800 overflow-hidden">
-                        <div className="p-3 hover:bg-[#0D1B2A] flex justify-between items-center transition">
-                          <div onClick={() => setExpandedCustomerId(isExpanded ? null : custKey)} className="cursor-pointer flex-1">
-                            <div className="font-bold text-sm text-white">{customer.customerName}</div>
-                            <div className="text-xs text-gray-400">💬 {customer.whatsapp}</div>
-                          </div>
-                          
-                          <div className="flex items-center gap-2">
-                            <button 
-                              onClick={() => sendDirectWhatsAppToClient(customer.whatsapp, customer.customerName)}
-                              className="bg-[#2ECC71]/10 text-[#2ECC71] border border-[#2ECC71]/40 px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 hover:bg-[#2ECC71] hover:text-black transition"
-                            >
-                              💬 WhatsApp
-                            </button>
-                            <button onClick={() => setExpandedCustomerId(isExpanded ? null : custKey)} className="text-xs font-bold text-gray-400 p-1">
-                              {isExpanded ? '▲' : '▼'}
-                            </button>
-                          </div>
-                        </div>
-
-                        {isExpanded && (
-                          <div className="p-3 bg-[#0D1B2A] space-y-3 text-xs border-t border-gray-800">
-                            <div className="bg-[#1B2A4A] p-2.5 rounded-lg border border-gray-800 space-y-1">
-                              <div className="font-bold text-[#2ECC71]">Address Info</div>
-                              <div className="text-gray-300">📍 {customer.address || 'No Address saved'}</div>
-                              <div className="text-gray-400">📮 Pincode: {customer.pincode || 'N/A'}</div>
-                            </div>
-
-                            <div className="space-y-2">
-                              <div className="font-bold text-gray-400">History Log:</div>
-                              {customerOrders.map(ord => (
-                                <div key={ord.id} className="bg-[#1B2A4A] p-2 rounded border border-gray-800 space-y-1">
-                                  <div className="flex justify-between font-bold">
-                                    <span className="text-white">{ord.dressName} ({ord.brand})</span>
-                                    <span className="text-[#2ECC71]">₹{ord.sellingPrice}</span>
-                                  </div>
-                                  <div className="text-gray-400 text-[10px]">Delivery: {ord.deliveryDate || 'N/A'} | Tailor: {ord.tailorName || 'Ani Mol'}</div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            )}
-
-            {/* VIEW 5: ITEM STORE / INVENTORY */}
+            {/* VIEW 4: ITEM STORE / INVENTORY */}
             {view === 'items' && (
               <div className="space-y-3">
                 <h2 className="text-base font-bold text-white">Item Store / Inventory</h2>
@@ -958,18 +847,7 @@
               </div>
             )}
 
-            {/* VIEW 6: BUSINESS GRAPH & ANALYTICS */}
-            {view === 'analytics' && (
-              <div className="bg-[#1B2A4A] p-4 rounded-2xl border border-gray-800 space-y-4">
-                <h2 className="text-base font-bold text-white border-b border-gray-800 pb-2">📊 Business Performance Graph</h2>
-                <p className="text-xs text-gray-400">Monthly net profit analytics (Realized from fully paid orders).</p>
-                <div className="bg-[#0D1B2A] p-3 rounded-xl border border-gray-800">
-                  <canvas ref={chartRef}></canvas>
-                </div>
-              </div>
-            )}
-
-            {/* VIEW 7: REPORTS & CSV DOWNLOAD */}
+            {/* VIEW 5: REPORTS & CSV DOWNLOAD */}
             {view === 'reports' && (
               <div className="bg-[#1B2A4A] p-4 rounded-2xl border border-gray-800 space-y-4">
                 <h2 className="text-base font-bold text-white border-b border-gray-800 pb-2">📥 Download Business Reports</h2>
@@ -1005,13 +883,13 @@
               <span className="text-lg">📜</span>
               <span className="text-[10px] font-bold">Orders</span>
             </button>
-            <button onClick={() => setView('customers')} className={`flex flex-col items-center gap-1 ${view === 'customers' ? 'text-[#2ECC71]' : 'text-gray-400'}`}>
-              <span className="text-lg">👥</span>
-              <span className="text-[10px] font-bold">Clients</span>
+            <button onClick={() => setView('items')} className={`flex flex-col items-center gap-1 ${view === 'items' ? 'text-[#2ECC71]' : 'text-gray-400'}`}>
+              <span className="text-lg">👗</span>
+              <span className="text-[10px] font-bold">Store</span>
             </button>
-            <button onClick={() => setView('analytics')} className={`flex flex-col items-center gap-1 ${view === 'analytics' ? 'text-[#2ECC71]' : 'text-gray-400'}`}>
-              <span className="text-lg">📊</span>
-              <span className="text-[10px] font-bold">Graph</span>
+            <button onClick={() => setView('reports')} className={`flex flex-col items-center gap-1 ${view === 'reports' ? 'text-[#2ECC71]' : 'text-gray-400'}`}>
+              <span className="text-lg">📥</span>
+              <span className="text-[10px] font-bold">Reports</span>
             </button>
           </nav>
 
