@@ -85,48 +85,6 @@
         if (savedTailorClicks) setSentTailorOrders(JSON.parse(savedTailorClicks));
       }, []);
 
-      // Render Graph on Analytics View
-      useEffect(() => {
-        if (view === 'analytics' && chartRef.current) {
-          if (chartInstance.current) chartInstance.current.destroy();
-
-          const ctx = chartRef.current.getContext('2d');
-          const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-          const profitData = new Array(12).fill(0);
-
-          orders.forEach(o => {
-            if (o.deliveryDate && o.isFullyPaid) {
-              const d = new Date(o.deliveryDate);
-              const m = d.getMonth();
-              const sp = Number(o.sellingPrice || 0);
-              const exp = Number(o.materialRate || 0) + Number(o.stitchingCharge || 0) + Number(o.shippingCharge || 0);
-              profitData[m] += (sp - exp);
-            }
-          });
-
-          chartInstance.current = new Chart(ctx, {
-            type: 'bar',
-            data: {
-              labels: months,
-              datasets: [{
-                label: 'Monthly Net Profit (₹) [Fully Paid Only]',
-                data: profitData,
-                backgroundColor: '#2ECC71',
-                borderRadius: 6
-              }]
-            },
-            options: {
-              responsive: true,
-              plugins: { legend: { labels: { color: '#E2E8F0' } } },
-              scales: {
-                x: { ticks: { color: '#94A3B8' }, grid: { color: '#1E293B' } },
-                y: { ticks: { color: '#94A3B8' }, grid: { color: '#1E293B' } }
-              }
-            }
-          });
-        }
-      }, [view, orders]);
-
       const handleLogin = (e) => {
         e.preventDefault();
         if (loginUser === 'kaiz sooq' && loginPass === 'kaiz2024') {
@@ -485,7 +443,6 @@
                 <div className="bg-gradient-to-br from-[#1B2A4A] to-[#0F172A] rounded-2xl p-5 border border-gray-800 shadow-xl relative overflow-hidden space-y-3">
                   <div className="flex justify-between items-center">
                     <span className="text-xs uppercase tracking-wider font-semibold text-gray-400">Net Profit & Revenue</span>
-                    <span className="text-xs bg-[#2ECC71]/10 text-[#2ECC71] px-2 py-0.5 rounded font-mono font-bold border border-[#2ECC71]/30">Full Paid Realized</span>
                   </div>
                   
                   <div className="grid grid-cols-2 gap-2 pt-1 border-b border-gray-800 pb-3">
@@ -515,7 +472,7 @@
 
                 {/* CURRENT TOTAL ORDERS COUNT (SEPARATE BEBI & LEDI) */}
                 <div className="bg-[#1B2A4A] p-3 rounded-xl border border-blue-500/30 space-y-2">
-                  <div className="text-xs font-bold text-blue-400 uppercase tracking-wide">📦 Total Active Orders Count</div>
+                  <div className="text-xs font-bold text-blue-400 uppercase tracking-wide">📦 Active Orders</div>
                   <div className="grid grid-cols-3 gap-2 text-center">
                     <div className="bg-[#0D1B2A] p-2 rounded-lg border border-gray-800">
                       <div className="text-[10px] text-blue-400 font-bold">LEDI ORDERS</div>
@@ -534,7 +491,7 @@
 
                 {/* FULL PAID SUMMARY BOX */}
                 <div className="bg-[#1B2A4A] p-3 rounded-xl border border-emerald-500/30 space-y-2">
-                  <div className="text-xs font-bold text-[#2ECC71] uppercase tracking-wide">✅ Full Paid Orders Breakdown</div>
+                  <div className="text-xs font-bold text-[#2ECC71] uppercase tracking-wide">✅ Full Paid Breakdown</div>
                   <div className="grid grid-cols-3 gap-2 text-center">
                     <div className="bg-[#0D1B2A] p-2 rounded-lg border border-gray-800">
                       <div className="text-[10px] text-blue-400 font-bold">LEDI</div>
@@ -553,7 +510,7 @@
 
                 <div className="space-y-2">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">Primary Features</h3>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-3 gap-2">
                     <button onClick={() => checkAuthAndAction(() => { setEditingOrderId(null); setFormData(initialFormState); setView('addOrder'); })} className="bg-[#1B2A4A] hover:border-[#2ECC71] p-3 rounded-xl border border-gray-800 flex flex-col items-center gap-2 transition group">
                       <span className="text-2xl group-hover:scale-110 transition">➕</span>
                       <span className="text-[10px] font-bold text-gray-300">Add Order</span>
@@ -566,17 +523,12 @@
                       <span className="text-2xl group-hover:scale-110 transition">👥</span>
                       <span className="text-[10px] font-bold text-gray-300">Clients</span>
                     </button>
-                    <button onClick={() => setView('items')} className="bg-[#1B2A4A] hover:border-[#2ECC71] p-3 rounded-xl border border-gray-800 flex flex-col items-center gap-2 transition group">
-                      <span className="text-2xl group-hover:scale-110 transition">👗</span>
-                      <span className="text-[10px] font-bold text-gray-300">Store</span>
-                    </button>
                   </div>
                 </div>
 
                 <div className="space-y-2">
                   <div className="flex justify-between items-center">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">Stitching Earnings (Total Paid)</h3>
-                    <span className="text-[10px] text-emerald-400 font-bold">Only Fully Paid</span>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">Stitching Earnings</h3>
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     <div className="bg-[#1B2A4A] p-2 rounded-xl border border-gray-800 text-center">
@@ -815,13 +767,12 @@
                             </div>
                             <div className="text-right">
                               <div className="text-base font-black text-[#2ECC71]">₹{order.sellingPrice}</div>
-                              <div className={`text-[11px] font-bold ${balance > 0 ? 'text-[#E74C3C]' : 'text-[#2ECC71]'}`}>
-                                {balance > 0 ? `Bal: ₹${balance}` : 'Bal: ₹0 (Paid)'}
+                              <div className={`text-[11px] font-bold ${balance > 0 ? 'text-[#E74C3C]' : 'text-transparent'}`}>
+                                {balance > 0 ? `Bal: ₹${balance}` : ''}
                               </div>
                               
                               <div className="flex gap-2 mt-2 justify-end">
-                                <button onClick={() => handleEditOrder(order)} className="text-[11px] bg-blue-500/10 text-blue-400 px-2 py-0.5 rounded border border-blue-500/30">✏️ Edit</button>
-                                <button onClick={() => handleDeleteOrder(order.id)} className="text-[11px] bg-[#E74C3C]/10 text-[#E74C3C] px-2 py-0.5 rounded border border-[#E74C3C]/30">🗑️ Delete</button>
+                                <button onClick={() => handleEditOrder(order)} title="Edit" className="text-[11px] bg-blue-500/10 text-blue-400 px-2 py-1 rounded border border-blue-500/30">✏️</button>
                               </div>
                             </div>
                           </div>
@@ -830,29 +781,33 @@
                         {!isTailorSent && (
                           <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-gray-800 text-[11px]">
                             {!order.isAdvPaid ? (
-                              <button onClick={() => triggerWhatsApp('adv', order)} className="bg-[#0D1B2A] hover:border-[#2ECC71] text-[#2ECC71] border border-gray-800 py-1.5 px-1 rounded-lg font-bold flex items-center justify-center gap-1">
-                                💳 Adv
+                              <button onClick={() => triggerWhatsApp('adv', order)} title="Advance Payment" className="bg-[#0D1B2A] hover:border-[#2ECC71] text-[#2ECC71] border border-gray-800 py-1.5 px-1 rounded-lg font-bold flex items-center justify-center gap-1">
+                                💳
                               </button>
                             ) : !order.isFullyPaid ? (
-                              <button onClick={() => triggerWhatsApp('full', order)} className="bg-amber-500/20 text-amber-400 border border-amber-500/30 py-1.5 px-1 rounded-lg font-bold flex items-center justify-center gap-1">
-                                💰 Paid
+                              <button onClick={() => triggerWhatsApp('full', order)} title="Full Paid" className="bg-amber-500/20 text-amber-400 border border-amber-500/30 py-1.5 px-1 rounded-lg font-bold flex items-center justify-center gap-1">
+                                💰
                               </button>
                             ) : (
-                              <button disabled className="bg-gray-800 text-gray-500 border border-gray-700 py-1.5 px-1 rounded-lg font-bold flex items-center justify-center gap-1 cursor-not-allowed">
-                                ✅ Full Paid
+                              <button disabled title="Full Paid" className="bg-gray-800 text-gray-500 border border-gray-700 py-1.5 px-1 rounded-lg font-bold flex items-center justify-center gap-1 cursor-not-allowed">
+                                ✅
                               </button>
                             )}
 
                             {!order.isFullyPaid && (
-                              <button onClick={() => triggerWhatsApp('remind', order)} className="bg-[#0D1B2A] hover:border-amber-400 text-amber-400 border border-gray-800 py-1.5 px-1 rounded-lg font-bold flex items-center justify-center gap-1">
-                                🔔 Remind
+                              <button onClick={() => triggerWhatsApp('remind', order)} title="Remind" className="bg-[#0D1B2A] hover:border-amber-400 text-amber-400 border border-gray-800 py-1.5 px-1 rounded-lg font-bold flex items-center justify-center gap-1">
+                                🔔
                               </button>
                             )}
+                            
+                            <button onClick={() => triggerWhatsApp('full', order)} title="Next Delivery / Complete" className="bg-[#0D1B2A] hover:border-blue-400 text-blue-400 border border-gray-800 py-1.5 px-1 rounded-lg font-bold flex items-center justify-center gap-1">
+                              📅
+                            </button>
                           </div>
                         )}
 
-                        {/* Tailor WhatsApp Buttons with requested new message format */}
-                        {order.isFullyPaid && (
+                        {/* Tailor WhatsApp Buttons with requested new message format - Hidden once clicked */}
+                        {order.isFullyPaid && !isTailorSent && (
                           <div className="pt-2 border-t border-gray-800 space-y-1">
                             <div className="text-[10px] text-gray-400 font-bold">Send to Tailor WhatsApp:</div>
                             <div className="grid grid-cols-3 gap-1">
